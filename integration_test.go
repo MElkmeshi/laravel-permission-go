@@ -20,11 +20,61 @@ import (
 )
 
 type account struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email"`
+	ID          int64          `json:"id"`
+	Email       string         `json:"email"`
+	Roles       []p.Role       `json:"roles,omitzero" model:"morph_to_many,name=model,table=model_has_roles,related_column=role_id"`
+	Permissions []p.Permission `json:"permissions,omitzero" model:"morph_to_many,name=model,table=model_has_permissions,related_column=permission_id"`
 }
 
-func (account) TableName() string { return "accounts" }
+func (account) TableName() string       { return "accounts" }
+func (account) MorphName() string       { return "accounts" }
+func (account) RouteKeyName() string    { return "email" }
+func (account) PermissionGuard() string { return "web" }
+
+func TestModelGrantsAndRelationshipsKeepTeamAndGuardScope(t *testing.T) {
+	client := newApp(t, func(c *p.Config) { c.Teams = true })
+	base := client.Context()
+	r := p.From(base)
+	a, b := p.WithTeam(base, "a"), p.WithTeam(base, "b")
+	user := account{ID: 42, Email: "not-the-primary-key@example.com"}
+	grants := must(p.For(base, &user))
+	role := must(r.CreateGlobalRole(base, "writer", "web"))
+	other := must(r.CreateRole(b, "other", "web"))
+	edit := must(r.CreatePermission(base, "edit", "web"))
+	apiEdit := must(r.CreatePermission(base, "edit", "api"))
+	check(t, grants.AssignRole(a, p.FromModel(role)))
+	check(t, grants.AssignRole(b, p.FromModel(role), p.FromModel(other)))
+	check(t, grants.GivePermissionTo(a, p.FromModel(edit)))
+	check(t, grants.GivePermissionTo(b, p.FromModel(edit)))
+	api := must(p.For(base, &user, "api"))
+	check(t, api.GivePermissionTo(a, p.FromModel(apiEdit)))
+	check(t, model.LoadQuery(a, &user, "roles", grants.RoleScope(a)))
+	check(t, model.LoadQuery(a, &user, "permissions", grants.DirectPermissionScope(a)))
+	if len(user.Roles) != 1 || user.Roles[0].ID != role.ID {
+		t.Fatalf("roles crossed teams or duplicated: %+v", user.Roles)
+	}
+	if len(user.Permissions) != 1 || user.Permissions[0].ID != edit.ID {
+		t.Fatalf("permissions crossed guards or duplicated: %+v", user.Permissions)
+	}
+	otherTeam := must(model.Related[p.Role](&user, "roles").Scope(grants.RoleScope(b)).OrderBy("id").Get(b))
+	if len(otherTeam) != 2 || otherTeam[1].ID != other.ID {
+		t.Fatalf("other team roles: %+v", otherTeam)
+	}
+	second := account{ID: 77, Email: "second@example.com"}
+	check(t, must(p.For(base, &second)).AssignRole(b, p.FromModel(other)))
+	users := []account{user, second}
+	check(t, model.LoadManyQuery(b, users, "roles", grants.RoleScope(b)))
+	if len(users[0].Roles) != 2 || len(users[1].Roles) != 1 || users[1].Roles[0].ID != other.ID {
+		t.Fatalf("eager loading lost per-model assignments: %+v", users)
+	}
+	client.AssertDatabaseHas("model_has_roles", db.Values{"model_type": "accounts", "model_id": "42"})
+	if _, err := p.For(base, &account{}); !errors.Is(err, p.ErrInvalid) {
+		t.Fatalf("unsaved model: %v", err)
+	}
+	if _, err := p.For[account](base, nil); !errors.Is(err, p.ErrInvalid) {
+		t.Fatalf("nil model: %v", err)
+	}
+}
 
 func TestMiddlewarePoliciesScopesAndEvents(t *testing.T) {
 	attached := 0
@@ -140,6 +190,14 @@ func (p customPermission) GrantID() any       { return p.ID }
 func (p customPermission) GrantName() string  { return p.Name }
 func (p customPermission) GrantGuard() string { return p.Guard }
 
+type customAccount struct {
+	ID          string             `json:"id"`
+	Roles       []customRole       `json:"roles,omitzero" model:"morph_to_many,name=model,table=model_has_roles,related_column=role_id"`
+	Permissions []customPermission `json:"permissions,omitzero" model:"morph_to_many,name=model,table=model_has_permissions,related_column=permission_id"`
+}
+
+func (customAccount) MorphName() string { return "accounts" }
+
 func TestCustomModelsArePersistedQueriedAndReturned(t *testing.T) {
 	models := p.Models[customRole, customPermission]{
 		Roles: model.Query[customRole], Permissions: func() *model.Builder[customPermission] {
@@ -204,8 +262,15 @@ func TestCustomModelsArePersistedQueriedAndReturned(t *testing.T) {
 	role := must(r.CreateRole(ctx, "writer", ""))
 	grant := must(r.CreatePermission(ctx, "edit", ""))
 	check(t, r.GivePermissionToRole(ctx, p.FromModel(role), "", p.FromModel(grant)))
-	u := must(r.User(p.Subject{Type: "accounts", ID: "user-uuid"}))
+	account := customAccount{ID: "user-uuid"}
+	u := must(r.For(&account))
 	check(t, u.AssignRole(ctx, p.FromModel(role)))
+	check(t, u.GivePermissionTo(ctx, p.FromModel(grant)))
+	check(t, model.LoadQuery(ctx, &account, "roles", u.RoleScope(ctx)))
+	check(t, model.LoadQuery(ctx, &account, "permissions", u.DirectPermissionScope(ctx)))
+	if len(account.Roles) != 1 || account.Roles[0].Marker != "factory" || len(account.Permissions) != 1 {
+		t.Fatalf("custom relationships: %+v", account)
+	}
 	assertBool(t, true)(u.HasPermissionTo(ctx, p.Name("edit")))
 	roles := must(u.Roles(ctx))
 	permissions := must(u.AllPermissions(ctx))
@@ -214,6 +279,10 @@ func TestCustomModelsArePersistedQueriedAndReturned(t *testing.T) {
 	}
 	_, err := model.Query[customPermission]().Where("id", "=", grant.ID).Update(ctx, db.Values{"marker": "hidden"})
 	check(t, err)
+	check(t, model.LoadQuery(ctx, &account, "permissions", u.DirectPermissionScope(ctx)))
+	if len(account.Permissions) != 0 {
+		t.Fatalf("custom visibility scope ignored: %+v", account.Permissions)
+	}
 	_, err = u.HasPermissionTo(ctx, p.Name("edit"))
 	if !errors.Is(err, p.ErrNotFound) {
 		t.Fatal(err)

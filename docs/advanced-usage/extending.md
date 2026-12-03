@@ -33,4 +33,6 @@ Retrieve the registrar with `permission.FromModels[MyRole, MyPermission](ctx)`. 
 
 `Config.Migrate` replaces the whole package schema. Supply all five tables, matching key types, unique constraints and cascading foreign keys. See the executable custom-model example in `integration_test.go`, which uses string grant keys, custom tables, factory defaults and a visibility scope. Setting a custom type name without changing persistence is not an extension mechanism.
 
-Application model aliases and IDs stay explicit. Reusing a parent alias intentionally shares assignments. Distinct aliases keep otherwise equal IDs isolated. Laravel v0.1.0 does not override the first matching service by registering another one, so configure the models before package registration rather than appending a second registrar service.
+Bind application models with `registrar.For(&user)`. It uses their primary key, `MorphName()` and optional `PermissionGuard()` methods. Declare native relationships with your custom role and permission field types, tables and pivot columns. Use the bound user's `RoleScope(ctx)` and `DirectPermissionScope(ctx)` callbacks for scoped native loading.
+
+Explicit aliases and IDs remain available through `registrar.User(Subject{...})`. Reusing a parent alias intentionally shares assignments. Distinct aliases keep otherwise equal IDs isolated. Laravel v0.1.0 does not override the first matching service by registering another one, so configure the models before package registration rather than appending a second registrar service.

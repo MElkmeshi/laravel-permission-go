@@ -19,7 +19,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-permission-go@v0.1.0
+go get github.com/spatie/laravel-permission-go@v0.1.1
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -54,17 +54,19 @@ if err != nil {
 if err := registrar.GivePermissionToRole(ctx, permission.FromModel(role), "web", permission.FromModel(edit)); err != nil {
     return err
 }
-user, err := registrar.User(permission.Subject{Type: "users", ID: "42", Guard: "web"})
+grants, err := permission.For(ctx, &user)
 if err != nil {
     return err
 }
-if err := user.AssignRole(ctx, permission.FromModel(role)); err != nil {
+if err := grants.AssignRole(ctx, permission.FromModel(role)); err != nil {
     return err
 }
-allowed, err := user.HasPermissionTo(ctx, permission.Name("edit articles"))
+allowed, err := grants.HasPermissionTo(ctx, permission.Name("edit articles"))
 ```
 
-Pass the request or job context to every operation. Derive subjects from your authenticated model. A `Subject` does not authenticate anyone. Use `WithTeam(ctx, teamID)` for request-local team scope. `WithModels` replaces the actual ORM types, query scopes and factories used throughout the package.
+Here `user` is your saved application model. `For` uses its native primary key and morph name, not its route key. Implement `PermissionGuard() string` or pass an explicit third argument to select a non-default guard. Custom registrars use `registrar.For(&user)` with the same API. The low-level `Subject` API remains available for external identity integrations.
+
+Pass the request or job context to every operation. A saved model or `Subject` does not authenticate anyone. Use `WithTeam(ctx, teamID)` for request-local team scope. `WithModels` replaces the actual ORM types, query scopes and factories used throughout the package. Declare native roles and permissions relationships when you need loaded model fields, then use `model.LoadQuery` with `grants.RoleScope(ctx)` or `grants.DirectPermissionScope(ctx)` to retain guard, team and custom visibility rules. See [basic usage](docs/basic-usage/basic-usage.md) for the relationship declarations.
 
 Unlike the PHP package, this port reads current database grants instead of caching model relations. There are no global team IDs, PHP traits, automatic Gate registration, Blade directives or Passport integration. Typed Laravel policies and explicit authentication resolvers take their place. See [port differences](docs/upgrading.md) before migrating an application.
 

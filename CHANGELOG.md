@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.1
+
+- Bind permission operations to saved native models with `For`, using primary keys, morph aliases and optional model guards.
+- Add native relationship scopes that retain guard, team and custom model visibility constraints.
+- Document native role and direct permission fields without removing explicit subject APIs.
+
 ## v0.1.0
 
 - Initial Go port of Spatie Laravel Permission using Laravel Go v0.1.0.
