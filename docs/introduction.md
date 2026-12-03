@@ -11,11 +11,7 @@ Once installed, bind permissions to your saved user model. This function assigns
 
 ```go
 func assignWriter(ctx context.Context, user *User) error {
-    grants, err := permission.For(ctx, user)
-    if err != nil {
-        return err
-    }
-    return grants.AssignRole(ctx, permission.Name("writer"))
+    return permission.AssignRole(ctx, user, permission.Name("writer"))
 }
 ```
 
@@ -23,4 +19,4 @@ Import `context` and `github.com/spatie/laravel-permission-go`. `User` is your a
 
 Every guard has its own set of permissions and roles. Read about [multiple guards](basic-usage/multiple-guards.md).
 
-Use `grants.Can` or a typed Laravel policy to authorize a request. Use `HasPermissionTo` to inspect stored grants without a super-admin override. Start with [installation](installation-laravel.md) and [basic usage](basic-usage/basic-usage.md).
+Use `permission.Can(ctx, user, permission.Name("edit articles"))` or a typed Laravel policy to authorize a request. `HasRole`, `HasPermissionTo` and `CheckPermissionTo` also take a saved model directly. Use `HasPermissionTo` to inspect stored grants without a super-admin override. Keep `For` for explicit guards, reusable grants and custom registrars. Start with [installation](installation-laravel.md) and [basic usage](basic-usage/basic-usage.md).

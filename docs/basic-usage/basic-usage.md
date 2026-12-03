@@ -18,26 +18,20 @@ if err != nil {
 if err := registrar.GivePermissionToRole(ctx, permission.FromModel(role), "web", permission.FromModel(edit)); err != nil {
     return err
 }
-grants, err := permission.For(ctx, &user)
-if err != nil {
-    return err
-}
-return grants.AssignRole(ctx, permission.FromModel(role))
+return permission.AssignRole(ctx, &user, permission.FromModel(role))
 ```
 
-This snippet belongs in a function returning an error. `user` is your saved application model. `For` derives its native primary key and morph name. Native morph names default to the singular snake-case type name, so add `func (User) MorphName() string { return "users" }` if existing assignments use `users`. A custom route key never replaces the primary key. Nil and zero-key models return `ErrInvalid`. Persist the model first. Binding a model is not authentication.
+This snippet belongs in a function returning an error. `user` is your saved application model. The shortcuts and `For` derive its native primary key and morph name. Native morph names default to the singular snake-case type name, so add `func (User) MorphName() string { return "users" }` if existing assignments use `users`. A custom route key never replaces the primary key. Nil and zero-key models return `ErrInvalid`. Persist the model first. Binding a model is not authentication.
 
 Inspect a permission in a function returning `(bool, error)`:
 
 ```go
 func canEdit(ctx context.Context, user *User) (bool, error) {
-    grants, err := permission.For(ctx, user)
-    if err != nil {
-        return false, err
-    }
-    return grants.HasPermissionTo(ctx, permission.Name("edit articles"))
+    return permission.HasPermissionTo(ctx, user, permission.Name("edit articles"))
 }
 ```
+
+`HasRole(ctx, &user, ref)` checks role membership. `HasPermissionTo` returns `ErrNotFound` for unknown exact permissions. `CheckPermissionTo` returns false for those permissions but still returns I/O errors. `Can` includes the configured `Before` hook for authorization, while `HasPermissionTo` and `CheckPermissionTo` inspect stored grants only. All shortcuts retain guard and request-local team scopes.
 
 The configured default guard applies unless the model implements `PermissionGuard() string`. An explicit argument, as in `permission.For(ctx, &user, "api")`, takes precedence. Custom models use `permission.FromModels[MyRole, MyPermission](ctx).For(&user)`. The explicit registrar `User(Subject{...})` API remains available for external identity integrations.
 
@@ -56,6 +50,10 @@ type User struct {
 Always constrain native relationship reads to the selected guard and team:
 
 ```go
+grants, err := permission.For(ctx, &user)
+if err != nil {
+    return err
+}
 if err := model.LoadQuery(ctx, &user, "roles", grants.RoleScope(ctx)); err != nil {
     return err
 }

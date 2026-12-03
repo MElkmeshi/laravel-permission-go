@@ -19,7 +19,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-permission-go@v0.1.1
+go get github.com/spatie/laravel-permission-go@v0.1.2
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -43,15 +43,17 @@ Run `go run . migrate` in your application to create the package tables. `go get
 
 ```go
 func assignWriter(ctx context.Context, user *User) error {
-    grants, err := permission.For(ctx, user)
-    if err != nil {
-        return err
-    }
-    return grants.AssignRole(ctx, permission.Name("writer"))
+    return permission.AssignRole(ctx, user, permission.Name("writer"))
+}
+
+func canEdit(ctx context.Context, user *User) (bool, error) {
+    return permission.Can(ctx, user, permission.Name("edit articles"))
 }
 ```
 
-Import `context` alongside the package. `User` is your saved application model. [Create the role and its permissions](docs/basic-usage/basic-usage.md) before assigning it. `For` uses the model's native primary key and morph name, not its route key. Implement `PermissionGuard() string` or pass an explicit third argument to select a non-default guard. Custom registrars use `registrar.For(user)` with the same API. The low-level `Subject` API remains available for external identity integrations.
+Import `context` alongside the package. `User` is your saved application model. [Create the role and its permissions](docs/basic-usage/basic-usage.md) before assigning it. The shortcuts use the model's native primary key and morph name, not its route key. Implement `PermissionGuard() string` to override the configured default guard. Use `permission.For(ctx, user, "api")` for an explicit guard, or `registrar.For(user)` with custom models. The low-level `Subject` API remains available for external identity integrations.
+
+`HasRole`, `HasPermissionTo` and `CheckPermissionTo` also accept the saved model directly. `HasPermissionTo` returns `ErrNotFound` for unknown exact permissions. `CheckPermissionTo` denies them without swallowing database errors. `Can` also applies the configured `Before` authorization hook. Every shortcut keeps the request's team scope.
 
 Pass the request or job context to every operation. A saved model or `Subject` does not authenticate anyone. Use `WithTeam(ctx, teamID)` for request-local team scope. `WithModels` replaces the actual ORM types, query scopes and factories used throughout the package. Declare native roles and permissions relationships when you need loaded model fields, then use `model.LoadQuery` with `grants.RoleScope(ctx)` or `grants.DirectPermissionScope(ctx)` to retain guard, team and custom visibility rules. See [basic usage](docs/basic-usage/basic-usage.md) for the relationship declarations.
 

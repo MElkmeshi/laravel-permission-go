@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.2
+
+- Add model-first `AssignRole`, `HasRole`, `HasPermissionTo`, `CheckPermissionTo` and `Can` shortcuts.
+- Preserve guard selection, request-local teams and the distinction between stored grants and authorization hooks.
+
 ## v0.1.1
 
 - Bind permission operations to saved native models with `For`, using primary keys, morph aliases and optional model guards.

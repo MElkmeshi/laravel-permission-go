@@ -14,6 +14,55 @@ func For[M any](ctx context.Context, subject *M, guard ...string) (*User[Role, P
 	return From(ctx).For(subject, guard...)
 }
 
+// AssignRole assigns roles to a saved model in the context's current team.
+// The model's PermissionGuard or the configured default selects the guard.
+// Use For for an explicit guard or a registrar with custom models.
+func AssignRole[M any](ctx context.Context, subject *M, refs ...Ref) error {
+	user, err := For(ctx, subject)
+	if err != nil {
+		return err
+	}
+	return user.AssignRole(ctx, refs...)
+}
+
+// HasRole checks a saved model's scoped role membership.
+func HasRole[M any](ctx context.Context, subject *M, ref Ref) (bool, error) {
+	user, err := For(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+	return user.HasRole(ctx, ref)
+}
+
+// HasPermissionTo checks stored grants without the Before authorization hook.
+// Unknown exact permissions return ErrNotFound, matching User.HasPermissionTo.
+func HasPermissionTo[M any](ctx context.Context, subject *M, ref Ref) (bool, error) {
+	user, err := For(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+	return user.HasPermissionTo(ctx, ref)
+}
+
+// CheckPermissionTo denies unknown permissions without swallowing I/O errors.
+func CheckPermissionTo[M any](ctx context.Context, subject *M, ref Ref) (bool, error) {
+	user, err := For(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+	return user.CheckPermissionTo(ctx, ref)
+}
+
+// Can authorizes a saved model, including the configured Before hook.
+// A saved model does not authenticate anyone.
+func Can[M any](ctx context.Context, subject *M, ref Ref) (bool, error) {
+	user, err := For(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+	return user.Can(ctx, ref)
+}
+
 // For binds a registrar's custom role and permission models to a saved subject.
 // An explicit guard overrides PermissionGuard and the configured default.
 func (r *Registrar[R, P]) For[M any](subject *M, guard ...string) (*User[R, P], error) {

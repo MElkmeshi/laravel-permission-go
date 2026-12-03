@@ -31,6 +31,51 @@ func (account) MorphName() string       { return "accounts" }
 func (account) RouteKeyName() string    { return "email" }
 func (account) PermissionGuard() string { return "web" }
 
+func TestOneCallGrantsKeepGuardsTeamsAndAuthorizationSemantics(t *testing.T) {
+	client := newApp(t, func(c *p.Config) {
+		c.Teams = true
+		c.DefaultGuard = "api"
+		c.Before = func(context.Context, p.Subject, p.Ref) (bool, bool, error) {
+			return true, true, nil
+		}
+	})
+	base := client.Context()
+	a, b := p.WithTeam(base, "a"), p.WithTeam(base, "b")
+	r := p.From(base)
+	role := must(r.CreateGlobalRole(base, "writer", "web"))
+	edit := must(r.CreatePermission(base, "edit", "web"))
+	must(r.CreatePermission(base, "edit", "api"))
+	check(t, r.GivePermissionToRole(base, p.FromModel(role), "web", p.FromModel(edit)))
+	user := account{ID: 42, Email: "not-the-primary-key@example.com"}
+	check(t, p.AssignRole(a, &user, p.Name("writer")))
+	assertBool(t, true)(p.HasRole(a, &user, p.Name("writer")))
+	assertBool(t, false)(p.HasRole(b, &user, p.Name("writer")))
+	assertBool(t, true)(p.HasPermissionTo(a, &user, p.Name("edit")))
+	assertBool(t, false)(p.HasPermissionTo(b, &user, p.Name("edit")))
+	assertBool(t, true)(p.CheckPermissionTo(a, &user, p.Name("edit")))
+	assertBool(t, false)(p.CheckPermissionTo(a, &user, p.Name("missing")))
+	assertBool(t, true)(p.Can(b, &user, p.Name("missing")))
+	if _, err := p.HasPermissionTo(a, &user, p.Name("missing")); !errors.Is(err, p.ErrNotFound) {
+		t.Fatalf("unknown permission: %v", err)
+	}
+	client.AssertDatabaseHas("model_has_roles", db.Values{"model_type": "accounts", "model_id": "42", "guard_name": "web", "team_id": "a"})
+	for _, invalid := range []*account{nil, {}} {
+		if err := p.AssignRole(a, invalid, p.Name("writer")); !errors.Is(err, p.ErrInvalid) {
+			t.Fatalf("invalid assignment: %v", err)
+		}
+		for _, check := range []func(context.Context, *account, p.Ref) (bool, error){p.HasRole[account], p.HasPermissionTo[account], p.CheckPermissionTo[account], p.Can[account]} {
+			if allowed, err := check(a, invalid, p.Name("edit")); allowed || !errors.Is(err, p.ErrInvalid) {
+				t.Fatalf("invalid model check: %v %v", allowed, err)
+			}
+		}
+	}
+	canceled, cancel := context.WithCancel(a)
+	cancel()
+	if _, err := p.CheckPermissionTo(canceled, &user, p.Name("edit")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("I/O error swallowed: %v", err)
+	}
+}
+
 func TestModelGrantsAndRelationshipsKeepTeamAndGuardScope(t *testing.T) {
 	client := newApp(t, func(c *p.Config) { c.Teams = true })
 	base := client.Context()
