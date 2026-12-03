@@ -42,29 +42,16 @@ Run `go run . migrate` in your application to create the package tables. `go get
 ## Usage
 
 ```go
-registrar := permission.From(ctx)
-role, err := registrar.CreateRole(ctx, "writer", "web")
-if err != nil {
-    return err
+func assignWriter(ctx context.Context, user *User) error {
+    grants, err := permission.For(ctx, user)
+    if err != nil {
+        return err
+    }
+    return grants.AssignRole(ctx, permission.Name("writer"))
 }
-edit, err := registrar.CreatePermission(ctx, "edit articles", "web")
-if err != nil {
-    return err
-}
-if err := registrar.GivePermissionToRole(ctx, permission.FromModel(role), "web", permission.FromModel(edit)); err != nil {
-    return err
-}
-grants, err := permission.For(ctx, &user)
-if err != nil {
-    return err
-}
-if err := grants.AssignRole(ctx, permission.FromModel(role)); err != nil {
-    return err
-}
-allowed, err := grants.HasPermissionTo(ctx, permission.Name("edit articles"))
 ```
 
-Here `user` is your saved application model. `For` uses its native primary key and morph name, not its route key. Implement `PermissionGuard() string` or pass an explicit third argument to select a non-default guard. Custom registrars use `registrar.For(&user)` with the same API. The low-level `Subject` API remains available for external identity integrations.
+Import `context` alongside the package. `User` is your saved application model. [Create the role and its permissions](docs/basic-usage/basic-usage.md) before assigning it. `For` uses the model's native primary key and morph name, not its route key. Implement `PermissionGuard() string` or pass an explicit third argument to select a non-default guard. Custom registrars use `registrar.For(user)` with the same API. The low-level `Subject` API remains available for external identity integrations.
 
 Pass the request or job context to every operation. A saved model or `Subject` does not authenticate anyone. Use `WithTeam(ctx, teamID)` for request-local team scope. `WithModels` replaces the actual ORM types, query scopes and factories used throughout the package. Declare native roles and permissions relationships when you need loaded model fields, then use `model.LoadQuery` with `grants.RoleScope(ctx)` or `grants.DirectPermissionScope(ctx)` to retain guard, team and custom visibility rules. See [basic usage](docs/basic-usage/basic-usage.md) for the relationship declarations.
 

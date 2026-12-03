@@ -22,13 +22,22 @@ grants, err := permission.For(ctx, &user)
 if err != nil {
     return err
 }
-if err := grants.AssignRole(ctx, permission.FromModel(role)); err != nil {
-    return err
-}
-allowed, err := grants.HasPermissionTo(ctx, permission.Name("edit articles"))
+return grants.AssignRole(ctx, permission.FromModel(role))
 ```
 
-`user` is your saved application model. `For` derives its native primary key and morph name. Native morph names default to the singular snake-case type name, so add `func (User) MorphName() string { return "users" }` if existing assignments use `users`. A custom route key never replaces the primary key. Nil and zero-key models return `ErrInvalid`. Persist the model first. Binding a model is not authentication.
+This snippet belongs in a function returning an error. `user` is your saved application model. `For` derives its native primary key and morph name. Native morph names default to the singular snake-case type name, so add `func (User) MorphName() string { return "users" }` if existing assignments use `users`. A custom route key never replaces the primary key. Nil and zero-key models return `ErrInvalid`. Persist the model first. Binding a model is not authentication.
+
+Inspect a permission in a function returning `(bool, error)`:
+
+```go
+func canEdit(ctx context.Context, user *User) (bool, error) {
+    grants, err := permission.For(ctx, user)
+    if err != nil {
+        return false, err
+    }
+    return grants.HasPermissionTo(ctx, permission.Name("edit articles"))
+}
+```
 
 The configured default guard applies unless the model implements `PermissionGuard() string`. An explicit argument, as in `permission.For(ctx, &user, "api")`, takes precedence. Custom models use `permission.FromModels[MyRole, MyPermission](ctx).For(&user)`. The explicit registrar `User(Subject{...})` API remains available for external identity integrations.
 
