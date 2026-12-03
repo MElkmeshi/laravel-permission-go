@@ -1,6 +1,6 @@
 ---
 title: Editor support
-weight: 10
+weight: 8
 ---
 
 Use a Go-aware editor such as GoLand or gopls. Exported model and registrar types are available to ordinary Go tooling. Generic replacement models preserve their concrete return types without generated PHPDoc or IDE helper stubs.

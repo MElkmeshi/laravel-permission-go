@@ -3,13 +3,21 @@ title: Wildcard permissions
 weight: 6
 ---
 
-When enabled, wildcard permissions offer a flexible representation for a variety of permission schemes. The syntax is inspired by Apache Shiro. Enable `Config.Wildcard` or `PERMISSION_WILDCARD=true`.
+When enabled, wildcard permissions offer a flexible representation for a variety of permission schemes. The syntax is inspired by Apache Shiro.
+
+## Enabling wildcard features
+
+Enable `Config.Wildcard` or `PERMISSION_WILDCARD=true`.
 
 ## Wildcard syntax
 
 A wildcard permission string contains one or more dot-separated parts, such as `posts.create.1`. The meaning of each part depends on your application. You can use as many parts as you like.
 
+## Using wildcards
+
 Create a permission pattern before assigning it. Assigning `posts` permits every descendant, including `posts.create` and `posts.edit.4`. Assigning `posts.*` requires at least one more component, so it does not imply the bare `posts` permission.
+
+## Meaning of the * asterisk
 
 The `*` means ALL, not ANY. Possessing `posts.edit` does not permit a check for `posts.*`.
 

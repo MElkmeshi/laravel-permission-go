@@ -1,6 +1,6 @@
 ---
 title: Performance tips
-weight: 3
+weight: 10
 ---
 
 The default migration indexes subject type, ID, guard and team on both assignment pivots. Foreign keys and unique constraints prevent duplicate grants.

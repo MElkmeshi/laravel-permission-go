@@ -1,6 +1,6 @@
 ---
 title: Token and client credentials
-weight: 13
+weight: 12
 ---
 
 Laravel Passport is a PHP package and is not a dependency of this Go port. Token and machine-to-machine authentication remain the application's responsibility.

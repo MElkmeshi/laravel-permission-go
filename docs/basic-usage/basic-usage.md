@@ -3,83 +3,129 @@ title: Basic usage
 weight: 1
 ---
 
-Create roles and permissions before assigning them. A role groups permissions, while a permission describes an action your application checks.
+## Prepare your model
+
+Use your application's saved user model. No embedded base model or trait is required. The package uses its native primary key and morph name. Implement `MorphName() string` if existing assignments use another alias.
+
+## Create roles and permissions
+
+This package allows users to be associated with permissions and roles. A permission is a specific ability, and a role is a named group of permissions.
+
+Create them with the registrar:
 
 ```go
-registrar := permission.From(ctx)
-role, err := registrar.CreateRole(ctx, "writer", "web")
-if err != nil {
-    return err
-}
-edit, err := registrar.CreatePermission(ctx, "edit articles", "web")
-if err != nil {
-    return err
-}
-if err := registrar.GivePermissionToRole(ctx, permission.FromModel(role), "web", permission.FromModel(edit)); err != nil {
-    return err
-}
-return permission.AssignRole(ctx, &user, permission.FromModel(role))
-```
-
-This snippet belongs in a function returning an error. `user` is your saved application model. The shortcuts and `For` derive its native primary key and morph name. Native morph names default to the singular snake-case type name, so add `func (User) MorphName() string { return "users" }` if existing assignments use `users`. A custom route key never replaces the primary key. Nil and zero-key models return `ErrInvalid`. Persist the model first. Binding a model is not authentication.
-
-Inspect a permission in a function returning `(bool, error)`:
-
-```go
-func canEdit(ctx context.Context, user *User) (bool, error) {
-    return permission.HasPermissionTo(ctx, user, permission.Name("edit articles"))
+func createGrants(ctx context.Context) error {
+	registrar := permission.From(ctx)
+	if _, err := registrar.CreateRole(ctx, "writer", "web"); err != nil {
+		return err
+	}
+	_, err := registrar.CreatePermission(ctx, "edit articles", "web")
+	return err
 }
 ```
 
-`HasRole(ctx, &user, ref)` checks role membership. `HasPermissionTo` returns `ErrNotFound` for unknown exact permissions. `CheckPermissionTo` returns false for those permissions but still returns I/O errors. `Can` includes the configured `Before` hook for authorization, while `HasPermissionTo` and `CheckPermissionTo` inspect stored grants only. All shortcuts retain guard and request-local team scopes.
+Import `context` and `github.com/spatie/laravel-permission-go` for these examples.
 
-The configured default guard applies unless the model implements `PermissionGuard() string`. An explicit argument, as in `permission.For(ctx, &user, "api")`, takes precedence. Custom models use `permission.FromModels[MyRole, MyPermission](ctx).For(&user)`. The explicit registrar `User(Subject{...})` API remains available for external identity integrations.
+## Assign a permission to a role
 
-## Native relationships
+A permission can be assigned to a role using `GivePermissionToRole`:
 
-Declare fields on the application model, without embedding a base model or a stateful trait:
+```go
+func allowEditing(ctx context.Context) error {
+	return permission.From(ctx).GivePermissionToRole(ctx,
+		permission.Name("writer"), "web", permission.Name("edit articles"))
+}
+```
+
+## Sync permissions to a role
+
+Multiple permissions can be synced to a role:
+
+```go
+func syncWriterPermissions(ctx context.Context) error {
+	return permission.From(ctx).SyncRolePermissions(ctx,
+		permission.Name("writer"), "web",
+		permission.Name("edit articles"), permission.Name("delete articles"))
+}
+```
+
+## Remove permission from a role
+
+```go
+func revokeEditing(ctx context.Context) error {
+	return permission.From(ctx).RevokePermissionFromRole(ctx,
+		permission.Name("writer"), "web", permission.Name("edit articles"))
+}
+```
+
+## Guard name
+
+If you're using multiple guards, select the guard when creating roles and permissions. The default is `web`. See [using multiple guards](multiple-guards.md).
+
+## Get permissions for a user
+
+Use `permission.For` to retrieve the user's roles and permissions:
+
+```go
+func allPermissions(ctx context.Context, user *User) ([]permission.Permission, error) {
+	grants, err := permission.For(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	return grants.AllPermissions(ctx)
+}
+```
+
+`DirectPermissions` returns only directly assigned permissions. `PermissionsViaRoles` returns inherited permissions. `AllPermissions` combines both.
+
+For native relationship loading, declare the fields on your model:
 
 ```go
 type User struct {
-    ID          int64                   `json:"id"`
-    Roles       []permission.Role       `json:"roles,omitzero" model:"morph_to_many,name=model,table=model_has_roles,related_column=role_id"`
-    Permissions []permission.Permission `json:"permissions,omitzero" model:"morph_to_many,name=model,table=model_has_permissions,related_column=permission_id"`
+	ID          int64                   `json:"id"`
+	Roles       []permission.Role       `json:"roles,omitzero" model:"morph_to_many,name=model,table=model_has_roles,related_column=role_id"`
+	Permissions []permission.Permission `json:"permissions,omitzero" model:"morph_to_many,name=model,table=model_has_permissions,related_column=permission_id"`
 }
 ```
 
-Always constrain native relationship reads to the selected guard and team:
+Constrain relationship reads to the selected guard and team:
 
 ```go
-grants, err := permission.For(ctx, &user)
-if err != nil {
-    return err
+func loadGrants(ctx context.Context, user *User) error {
+	grants, err := permission.For(ctx, user)
+	if err != nil {
+		return err
+	}
+	if err := model.LoadQuery(ctx, user, "roles", grants.RoleScope(ctx)); err != nil {
+		return err
+	}
+	return model.LoadQuery(ctx, user, "permissions", grants.DirectPermissionScope(ctx))
 }
-if err := model.LoadQuery(ctx, &user, "roles", grants.RoleScope(ctx)); err != nil {
-    return err
-}
-if err := model.LoadQuery(ctx, &user, "permissions", grants.DirectPermissionScope(ctx)); err != nil {
-    return err
-}
-roles := user.Roles
-permissions := user.Permissions
 ```
 
-The scopes also preserve your configured role and permission model visibility callbacks. They constrain both the related rows and the assignment pivot, avoiding duplicate results when a global role is assigned in several teams. Use them with `model.Related(...).Scope(...)` or `WithQuery` for models sharing the same guard and team. Match relationship tags and field types to custom tables and models.
+Import `go.laravel.com/model`. Bare relationship loading does not apply the package's guard or team rules. Use `Can` for authorization rather than trusting previously loaded fields.
 
-Bare `With("roles")` or `Load(..., "permissions")` has no knowledge of the package's guard or team settings and must not be used for authorization. Native relationship fields are snapshots, never lazy-loaded. `HasPermissionTo`, `Can` and the grant collection methods read current scoped database grants instead of trusting previously loaded fields. The `Permissions` relationship contains direct grants only, not inherited grants.
+## Scopes
 
-Pass the request or job context to every operation. `CreateRole` and `CreatePermission` return `ErrAlreadyExists` for a duplicate. `FindOrCreateRole` and `FindOrCreatePermission` are useful in seeders.
-
-Use `HasRole`, `HasAnyRole`, `HasAllRoles` and `HasExactRoles` to inspect role membership. Exact checks deduplicate repeated input references. Any-of checks return false for empty input. All-of checks return true for empty input.
-
-`Roles`, `DirectPermissions`, `PermissionsViaRoles` and `AllPermissions` return typed model slices. All permissions are deduplicated by primary key. `RoleNames` and `PermissionNames` return name slices.
-
-`ScopeRole` and `ScopePermission` accept an application's native model builder, morph alias, qualified model key, guard, negative-scope flag and grant references. They return a builder you can order, paginate or filter further. For example:
+Use `ScopeRole` or `ScopePermission` to find users with a role or permission:
 
 ```go
-query, err := registrar.ScopePermission(ctx, model.Query[User](), "users", "id", "web", false, permission.Name("edit articles"))
-if err != nil {
-    return err
+func editors(ctx context.Context) ([]User, error) {
+	query, err := permission.From(ctx).ScopePermission(ctx, model.Query[User](),
+		"user", "users.id", "web", false, permission.Name("edit articles"))
+	if err != nil {
+		return nil, err
+	}
+	return query.Get(ctx)
 }
-users, err := query.Get(ctx)
 ```
+
+Use your model's morph name and qualified key. Pass true instead of false to find users without the specified grant. You can order, count or paginate the returned query.
+
+## Model calls
+
+Roles and permissions are Laravel Go models. Use `model.Query[permission.Role]()` and `model.Query[permission.Permission]()` with the framework's usual query methods. With replacement models, query your own types instead.
+
+## Counting users having a role
+
+Call `Count(ctx)` on the query returned by `ScopeRole` to count users with a role without loading the users.

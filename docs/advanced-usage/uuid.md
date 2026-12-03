@@ -1,6 +1,6 @@
 ---
 title: UUID and ULID keys
-weight: 9
+weight: 7
 ---
 
 User model keys are represented as strings in `Subject.ID`, so UUID or ULID users work without changing the default schema.

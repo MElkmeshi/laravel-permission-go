@@ -4,7 +4,7 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-permission-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-permission-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/spatie/laravel-permission-go.svg)](https://pkg.go.dev/github.com/spatie/laravel-permission-go)
 
-Manage roles and permissions in your database. Assign permissions directly or through roles, with guard namespaces, team scopes, middleware and typed policies.
+This package allows you to manage user permissions and roles in a database.
 
 ## Support us
 
@@ -26,14 +26,14 @@ Install the package explicitly in `bootstrap/app.go`:
 
 ```go
 import (
-    "github.com/spatie/laravel-permission-go"
-    laravel "go.laravel.com"
+	"github.com/spatie/laravel-permission-go"
+	laravel "go.laravel.com"
 )
 
 func Options() laravel.Options {
-    return laravel.Options{
-        Packages: []laravel.Package{ permission.New() },
-    }
+	return laravel.Options{
+		Packages: []laravel.Package{permission.New()},
+	}
 }
 ```
 
@@ -43,21 +43,19 @@ Run `go run . migrate` in your application to create the package tables. `go get
 
 ```go
 func assignWriter(ctx context.Context, user *User) error {
-    return permission.AssignRole(ctx, user, permission.Name("writer"))
+	return permission.AssignRole(ctx, user, permission.Name("writer"))
 }
 
 func canEdit(ctx context.Context, user *User) (bool, error) {
-    return permission.Can(ctx, user, permission.Name("edit articles"))
+	return permission.Can(ctx, user, permission.Name("edit articles"))
 }
 ```
 
-Import `context` alongside the package. `User` is your saved application model. [Create the role and its permissions](docs/basic-usage/basic-usage.md) before assigning it. The shortcuts use the model's native primary key and morph name, not its route key. Implement `PermissionGuard() string` to override the configured default guard. Use `permission.For(ctx, user, "api")` for an explicit guard, or `registrar.For(user)` with custom models. The low-level `Subject` API remains available for external identity integrations.
+Import `context` alongside the package. `User` is your saved application model. [Create the role and its permissions](docs/basic-usage/basic-usage.md) before assigning it.
 
-`HasRole`, `HasPermissionTo` and `CheckPermissionTo` also accept the saved model directly. `HasPermissionTo` returns `ErrNotFound` for unknown exact permissions. `CheckPermissionTo` denies them without swallowing database errors. `Can` also applies the configured `Before` authorization hook. Every shortcut keeps the request's team scope.
+`HasRole`, `HasPermissionTo` and `CheckPermissionTo` also accept the saved model directly. Use `Can` for authorization, including a [super-admin rule](docs/basic-usage/super-admin.md). Use `HasPermissionTo` to inspect stored grants without that override.
 
-Pass the request or job context to every operation. A saved model or `Subject` does not authenticate anyone. Use `WithTeam(ctx, teamID)` for request-local team scope. `WithModels` replaces the actual ORM types, query scopes and factories used throughout the package. Declare native roles and permissions relationships when you need loaded model fields, then use `model.LoadQuery` with `grants.RoleScope(ctx)` or `grants.DirectPermissionScope(ctx)` to retain guard, team and custom visibility rules. See [basic usage](docs/basic-usage/basic-usage.md) for the relationship declarations.
-
-Unlike the PHP package, this port reads current database grants instead of caching model relations. There are no global team IDs, PHP traits, automatic Gate registration, Blade directives or Passport integration. Typed Laravel policies and explicit authentication resolvers take their place. See [port differences](docs/upgrading.md) before migrating an application.
+Every guard has its own permissions and roles. See [multiple guards](docs/basic-usage/multiple-guards.md), [teams](docs/basic-usage/teams-permissions.md) and [middleware](docs/basic-usage/middleware.md).
 
 See the [documentation](https://spatie.be/docs/laravel-permission-go/v1/introduction).
 

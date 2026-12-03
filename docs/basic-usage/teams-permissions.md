@@ -6,8 +6,10 @@ weight: 5
 When enabled, teams permissions offers flexible control for a variety of scenarios. Enable `Config.Teams` at registration, then derive the active team from trusted application state.
 
 ```go
-ctx := permission.WithTeam(request, selectedTeamID)
-allowed, err := user.HasPermissionTo(ctx, permission.Name("edit articles"))
+func canEditInTeam(ctx context.Context, user *User, selectedTeamID string) (bool, error) {
+	scoped := permission.WithTeam(ctx, selectedTeamID)
+	return permission.Can(scoped, user, permission.Name("edit articles"))
+}
 ```
 
 The caller must verify membership of the selected team. A context team ID does not prove membership. Never copy an unvalidated query parameter into team context.

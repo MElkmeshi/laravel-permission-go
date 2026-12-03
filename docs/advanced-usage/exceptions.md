@@ -1,6 +1,6 @@
 ---
 title: Errors
-weight: 7
+weight: 3
 ---
 
 Use standard Go errors instead of exceptions. Match the exported sentinel with `errors.Is`, including when an operation wraps it.

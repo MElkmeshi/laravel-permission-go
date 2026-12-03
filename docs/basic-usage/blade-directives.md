@@ -1,14 +1,13 @@
 ---
 title: Views and authorization
-weight: 9
+weight: 7
 ---
 
 Laravel Go does not use Blade directives. Pass an authorization result to your view or use a typed Laravel policy with its built-in template `can` function.
 
 ```go
-allowed, err := user.Can(ctx, permission.Name("edit articles"))
-if err != nil {
-    return err
+func canEdit(ctx context.Context, user *User) (bool, error) {
+	return permission.Can(ctx, user, permission.Name("edit articles"))
 }
 ```
 

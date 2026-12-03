@@ -1,6 +1,6 @@
 ---
 title: Console commands
-weight: 11
+weight: 10
 ---
 
 The package registers these Laravel Go commands. Flags precede positional arguments:

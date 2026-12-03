@@ -1,39 +1,70 @@
 ---
-title: Roles and permissions
-weight: 2
+title: Using permissions via roles
+weight: 3
 ---
 
-Assign roles to a user and permissions to a role. Users inherit every permission from their assigned roles.
+## Assigning roles
+
+A role can be assigned to any saved user:
 
 ```go
-func assignEditors(ctx context.Context, user *User) error {
-    grants, err := permission.For(ctx, user)
-    if err != nil {
-        return err
-    }
-    return grants.AssignRole(ctx, permission.Name("writer"), permission.Name("editor"))
+func assignWriter(ctx context.Context, user *User) error {
+	return permission.AssignRole(ctx, user, permission.Name("writer"))
 }
 ```
 
-Import `context` and `github.com/spatie/laravel-permission-go`. `User` is your saved application model. Use `grants.RemoveRole(ctx, permission.Name("writer"))` to remove one role, or `grants.SyncRoles(ctx, permission.Name("editor"))` to replace the user's roles. Return each operation's error.
+A role can be removed from a user, or the user's roles can be synced:
 
-Give an existing role a permission through the registrar:
+```go
+func replaceRoles(ctx context.Context, user *User) error {
+	grants, err := permission.For(ctx, user)
+	if err != nil {
+		return err
+	}
+	if err := grants.RemoveRole(ctx, permission.Name("writer")); err != nil {
+		return err
+	}
+	return grants.SyncRoles(ctx, permission.Name("editor"))
+}
+```
+
+## Assigning models to a role
+
+Sometimes it is more convenient to work from the role's side, for example when building an admin screen listing users with a given role. Use `AssignRoleToModels`, `RemoveRoleFromModels` and `SyncRoleModels` with a role reference, guard, model morph name and saved model IDs. The model name is explicit because Go cannot infer your application's user type from the guard.
+
+## Checking roles
+
+You can determine if a user has a certain role:
+
+```go
+func isWriter(ctx context.Context, user *User) (bool, error) {
+	return permission.HasRole(ctx, user, permission.Name("writer"))
+}
+```
+
+Use the bound grants' `HasAnyRole`, `HasAllRoles` and `HasExactRoles` methods to check a list of roles. References can be names, IDs or saved role models through `permission.Name`, `permission.ID` and `permission.FromModel`.
+
+## Assigning permissions to roles
+
+A permission can be given to a role:
 
 ```go
 func allowEditing(ctx context.Context) error {
-    return permission.From(ctx).GivePermissionToRole(ctx,
-        permission.Name("editor"), "web", permission.Name("edit articles"))
+	return permission.From(ctx).GivePermissionToRole(ctx,
+		permission.Name("editor"), "web", permission.Name("edit articles"))
 }
 ```
 
-Use `RevokePermissionFromRole` to revoke a grant, or `SyncRolePermissions` to replace the role's permissions. Both take the same role, guard and permission references and return an error.
+Use `RoleHasPermission` to check the role's permission, `RevokePermissionFromRole` to revoke it, or `SyncRolePermissions` to revoke and add permissions in one call.
 
-A sync replaces only the selected subject's assignments in the active guard and team. Calling it with no references clears that set. Every reference is resolved before mutation, and the operation is transactional. Repeated assignment is idempotent.
+Permissions are inherited from roles automatically.
 
-`RolePermissions` returns the role's configured permission model type. `RoleHasPermission` checks exact or wildcard role grants. `DeleteRole` and `DeletePermission` cascade through their pivot records.
+## What permissions does a role have?
 
-## Assigning models from a role or permission
+`RolePermissions(ctx, role, guard)` returns the role's permissions as a typed slice.
 
-`AssignRoleToModels`, `RemoveRoleFromModels` and `SyncRoleModels` accept a role reference, guard, explicit model alias and model IDs. The permission equivalents are `AssignPermissionToModels`, `RemovePermissionFromModels` and `SyncPermissionModels`.
+## Assigning direct permissions to a user
 
-`AssignedToRole` and `AssignedToPermission` return direct subject identities in the active team. Load your actual application models using those IDs. Validate their existence before assigning them. Sync affects only that morph alias, guard and team, preserving every other model and team.
+Individual permissions can also be assigned directly to a user. See [direct permissions](direct-permissions.md).
+
+`HasDirectPermission` checks only direct assignments. `HasPermissionTo` also includes permissions inherited through roles. Revoking a direct permission does not remove a permission inherited through a role.

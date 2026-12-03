@@ -1,6 +1,6 @@
 ---
 title: Timestamps
-weight: 8
+weight: 10
 ---
 
 The default role and permission structs omit timestamps. Assignment pivots also omit them. If your application needs timestamps, define custom role and permission models with `CreatedAt` and `UpdatedAt` fields, supply matching migrations, and create them with Laravel's `model.Create` API.
