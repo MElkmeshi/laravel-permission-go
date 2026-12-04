@@ -75,8 +75,8 @@ func (a Authorization[R, P]) middleware(roles, permissions bool, refs []Ref) web
 }
 
 // Ability composes package grants with Laravel's typed policy API.
-func (r *Registrar[R, P]) Ability[T any](ctx context.Context, subject func(*T) Subject, ref Ref) auth.Ability[T] {
-	return func(model *T) error {
+func (r *Registrar[R, P]) Ability[T any](subject func(*T) Subject, ref Ref) auth.Ability[T] {
+	return func(ctx context.Context, model *T) error {
 		u, err := r.User(subject(model))
 		if err != nil {
 			return err

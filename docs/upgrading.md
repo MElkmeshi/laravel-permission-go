@@ -3,6 +3,10 @@ title: Upgrading
 weight: 6
 ---
 
+## Upgrading to v0.1.3
+
+This version requires Laravel Go v0.2.0 or newer. Remove the context argument when creating `registrar.Ability`. Pass the current context to `auth.AuthorizeFor(ctx, user, ability)` or invoke the ability as `ability(ctx, user)`. Permission checks now use the invocation context rather than capturing one when the ability is created.
+
 ## From PHP
 
 This is an independent Go module. Do not point it at existing PHP tables without reviewing and migrating their schema. Team IDs use the empty string for global scope instead of SQL `NULL`. Assignment tables store string model IDs and an explicit guard namespace. Default grant primary keys remain auto-incrementing integers.

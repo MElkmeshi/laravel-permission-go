@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.3
+
+- Require Laravel Go v0.2.0 and return context-aware authorization abilities.
+- Remove the context argument from `Registrar.Ability`. Checks now use the context passed to `auth.AuthorizeFor` or the ability itself, including its team and cancellation.
+
 ## v0.1.2
 
 - Add model-first `AssignRole`, `HasRole`, `HasPermissionTo`, `CheckPermissionTo` and `Can` shortcuts.

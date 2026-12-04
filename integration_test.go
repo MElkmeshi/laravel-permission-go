@@ -121,6 +121,29 @@ func TestModelGrantsAndRelationshipsKeepTeamAndGuardScope(t *testing.T) {
 	}
 }
 
+func TestAbilitiesUseInvocationContext(t *testing.T) {
+	client := newApp(t, func(c *p.Config) { c.Teams = true })
+	base := client.Context()
+	north, south := p.WithTeam(base, "north"), p.WithTeam(base, "south")
+	r := p.From(base)
+	edit := must(r.CreatePermission(base, "edit", "web"))
+	user := account{ID: 42}
+	grants := must(p.For(north, &user))
+	check(t, grants.GivePermissionTo(north, p.FromModel(edit)))
+	ability := r.Ability(func(a *account) p.Subject {
+		return p.Subject{Type: "accounts", ID: fmt.Sprint(a.ID), Guard: "web"}
+	}, p.Name("edit"))
+	check(t, auth.AuthorizeFor(north, &user, ability))
+	if err := auth.AuthorizeFor(south, &user, ability); err == nil {
+		t.Fatal("ability used a different team's permissions")
+	}
+	canceled, cancel := context.WithCancel(north)
+	cancel()
+	if err := auth.AuthorizeFor(canceled, &user, ability); !errors.Is(err, context.Canceled) {
+		t.Fatalf("invocation cancellation lost: %v", err)
+	}
+}
+
 func TestMiddlewarePoliciesScopesAndEvents(t *testing.T) {
 	attached := 0
 	gate := p.Authorize(func(r *web.Request) (*p.Subject, error) {
@@ -173,9 +196,9 @@ func TestMiddlewarePoliciesScopesAndEvents(t *testing.T) {
 			t.Fatal(got)
 		}
 	}
-	ability := r.Ability(ctx, func(a *account) p.Subject { return p.Subject{Type: "accounts", ID: fmt.Sprint(a.ID)} }, p.Name("edit"))
-	check(t, auth.AuthorizeFor(&a, ability))
-	if err := auth.AuthorizeFor(&c, ability); err == nil {
+	ability := r.Ability(func(a *account) p.Subject { return p.Subject{Type: "accounts", ID: fmt.Sprint(a.ID)} }, p.Name("edit"))
+	check(t, auth.AuthorizeFor(ctx, &a, ability))
+	if err := auth.AuthorizeFor(ctx, &c, ability); err == nil {
 		t.Fatal("expected denial")
 	}
 	check(t, r.SyncRoleModels(ctx, p.FromModel(role), "", "accounts", fmt.Sprint(c.ID)))
