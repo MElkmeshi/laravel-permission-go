@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.4
+
+- Support shared PHP permission tables with `PHPTables` and `PHPModels`, including optional team columns and timestamps.
+- Add opt-in PHP permission cache invalidation after committed changes.
+- Keep team scopes usable when PHP tables have teams disabled.
+- Test the latest Laravel Go release and authorization call-context cancellation.
+
 ## v0.1.3
 
 - Require Laravel Go v0.2.0 and return context-aware authorization abilities.
