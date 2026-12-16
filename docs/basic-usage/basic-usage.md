@@ -96,14 +96,14 @@ func loadGrants(ctx context.Context, user *User) error {
 	if err != nil {
 		return err
 	}
-	if err := model.LoadQuery(ctx, user, "roles", grants.RoleScope(ctx)); err != nil {
+	if err := model.LoadWhere(ctx, user, "roles", grants.RoleScope(ctx)); err != nil {
 		return err
 	}
-	return model.LoadQuery(ctx, user, "permissions", grants.DirectPermissionScope(ctx))
+	return model.LoadWhere(ctx, user, "permissions", grants.DirectPermissionScope(ctx))
 }
 ```
 
-Import `go.laravel.com/model`. Bare relationship loading does not apply the package's guard or team rules. Use `Can` for authorization rather than trusting previously loaded fields.
+Import `go.laravel.com/model`. Before Laravel Go v0.4.0, `LoadWhere` is named `LoadQuery`. Bare relationship loading does not apply the package's guard or team rules. Use `Can` for authorization rather than trusting previously loaded fields.
 
 ## Scopes
 
